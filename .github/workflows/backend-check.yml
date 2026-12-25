@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "hf-space/**"
       - ".github/workflows/backend-check.yml"
   pull_request:
     paths:
@@ -25,7 +26,7 @@ jobs:
       - name: Install API dependencies
         run: python -m pip install -r backend/requirements.txt
       - name: Compile backend
-        run: python -m compileall -q backend
+        run: python -m compileall -q backend hf-space
       - name: Import API and verify health route
         env:
           PYTHONPATH: backend
