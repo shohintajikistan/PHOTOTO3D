@@ -68,6 +68,7 @@ def reconstruct(files, progress=gr.Progress()):
     if len(files) > MAX_FILES:
         raise gr.Error(f"Максимум {MAX_FILES} фотографий за один запуск.")
     progress(0.02, desc="Проверяем и подготавливаем фотографии")
+    WORK.mkdir(parents=True, exist_ok=True)
     job = Path(tempfile.mkdtemp(prefix="job-", dir=str(WORK)))
     images = job / "images"
     output = job / "output"
