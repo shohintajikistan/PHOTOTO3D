@@ -27,6 +27,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 <div class="panel"><div class="panel-head"><h2>01 / Фотографии объекта</h2><span class="step">ВХОДНЫЕ ДАННЫЕ</span></div>
 <div class="upload" id="drop"><div><div class="upload-icon">＋</div><h3>Добавь фотографии объекта</h3><p>Лучше 20–60 снимков вокруг предмета<br>JPG, PNG, WEBP · можно выбрать сразу несколько</p><button class="primary" id="pick">Выбрать фотографии</button><input id="photos" type="file" accept="image/*" multiple hidden></div></div>
 <div class="toolbar"><button class="secondary" id="clear">Очистить список</button><button class="secondary" id="check">Проверить набор фото</button></div>
+<div style="padding:0 18px 18px;display:grid;gap:9px">
+<label style="font-size:12px;color:var(--muted)" for="engineUrl">Адрес сервера реконструкции</label>
+<input id="engineUrl" type="url" placeholder="https://ваш-сервер.example" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e141c;color:var(--text)">
+<input id="engineKey" type="password" autocomplete="off" placeholder="API-ключ (если сервер его требует)" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e141c;color:var(--text)">
+<button class="primary" id="reconstruct" style="margin:0">Создать настоящую 3D-модель · CPU Draft</button>
+<div id="jobStatus" role="status" style="font-size:12px;color:var(--muted)">Движок: Meshroom / AliceVision. Сначала нужен запущенный сервер.</div>
+</div>
 <div class="thumbs" id="thumbs"></div><div class="empty" id="empty">Фотографии пока не добавлены. Снимай объект по кругу, сохраняя одинаковое расстояние и хорошее освещение.</div>
 </div>
 <div class="panel"><div class="panel-head"><h2>02 / 3D-просмотрщик</h2><span class="step">VIEWPORT</span></div>
@@ -57,4 +64,28 @@ const drop=$('drop');['dragenter','dragover'].forEach(n=>drop.addEventListener(n
 $('check').onclick=()=>{if(files.length<8){toast('Добавь хотя бы 8 ракурсов для первичной проверки');return}toast(files.length>=20?'Набор собран. Проверь верхние и нижние ракурсы.':'Фото добавлены. Для лучшего покрытия желательно 20–60 снимков.')};
 $('modelPick').onclick=()=>$('modelFile').click();$('modelFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);new GLTFLoader().load(url,g=>{if(currentModel)scene.remove(currentModel);currentModel=g.scene;scene.add(currentModel);sample.visible=false;$('modelState').textContent='ЗАГРУЖЕНА';$('viewerTip').textContent=f.name;const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());currentModel.position.sub(center);const max=Math.max(size.x,size.y,size.z)||1;camera.position.set(max*1.8,max*1.2,max*1.8);controls.target.set(0,0,0);controls.update();URL.revokeObjectURL(url);toast('3D-модель загружена')},undefined,err=>{console.error(err);URL.revokeObjectURL(url);toast('Не удалось открыть модель. Проверь GLB/GLTF и связанные файлы.')});e.target.value=''};
 $('resetView').onclick=()=>{camera.position.set(3,2.2,4);controls.target.set(0,.7,0);controls.update();toast('Камера сброшена')};
+let activeJob=null;
+const engineHeaders=()=>{const k=$('engineKey').value.trim();return k?{'X-API-Key':k}:{}};
+async function engineRequest(path,options={}){const base=$('engineUrl').value.trim().replace(/\\/$/,'');if(!base)throw new Error('Сначала укажи адрес сервера Meshroom.');return fetch(base+path,{...options,headers:{...engineHeaders(),...(options.headers||{})}})}
+$('reconstruct').onclick=async()=>{
+ if(files.length<8){toast('Нужно минимум 8 фотографий');return}
+ const btn=$('reconstruct'),status=$('jobStatus');btn.disabled=true;btn.textContent='Отправка фотографий…';status.textContent='Загружаем снимки на сервер. Не закрывай страницу.';
+ try{
+  const body=new FormData();files.forEach(f=>body.append('files',f,f.name));
+  const res=await engineRequest('/api/jobs',{method:'POST',body});const data=await res.json();if(!res.ok)throw new Error(data.detail||'Ошибка запуска реконструкции');
+  activeJob=data.job_id;status.textContent='Задача создана: '+activeJob.slice(0,8)+'. Ожидаем Meshroom CPU Draft…';btn.textContent='Реконструкция выполняется…';
+  while(activeJob){
+   await new Promise(r=>setTimeout(r,5000));
+   const poll=await engineRequest('/api/jobs/'+activeJob);const state=await poll.json();if(!poll.ok)throw new Error(state.detail||'Не удалось получить статус');
+   status.textContent=state.message||state.status;
+   if(state.status==='completed'){
+    const dl=await engineRequest('/api/jobs/'+activeJob+'/download');if(!dl.ok)throw new Error('Модель готова, но архив не удалось скачать');
+    const blob=await dl.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='phototo3d-'+activeJob.slice(0,8)+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Готово! Архив реконструкции скачан. Распакуй его, чтобы получить сетку и текстуры.';toast('3D-реконструкция завершена');activeJob=null;break;
+   }
+   if(state.status==='failed')throw new Error(state.message||'Ошибка реконструкции');
+  }
+ }catch(err){status.textContent='Ошибка: '+err.message;toast(err.message)}
+ finally{btn.disabled=false;btn.textContent='Создать настоящую 3D-модель · CPU Draft'}
+};
 </script></body></html>
