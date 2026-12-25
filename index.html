@@ -39,7 +39,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 </div>
 <div class="panel"><div class="panel-head"><h2>02 / 3D-просмотрщик</h2><span class="step">VIEWPORT</span></div>
 <div class="viewer"><canvas id="stage"></canvas><div class="viewer-label">3D VIEWPORT · REAL-TIME</div><div class="viewer-tip" id="viewerTip">Загрузи модель GLB / GLTF, чтобы осмотреть её</div></div>
-<div class="model-actions"><button class="primary" id="modelPick">Открыть 3D-модель</button><input id="modelFile" type="file" accept=".glb,.gltf,.bin,model/gltf-binary,model/gltf+json"><button class="secondary" id="resetView">Сбросить камеру</button></div>
+<div class="model-actions"><button class="primary" id="modelPick">Открыть 3D-модель</button><input id="modelFile" type="file" accept=".glb,.gltf,.bin,.zip,model/gltf-binary,model/gltf+json"><button class="secondary" id="resetView">Сбросить камеру</button></div>
 <div class="info"><div class="metric"><b id="photoCount">0</b><span>ФОТОГРАФИЙ</span></div><div class="metric"><b id="modelState">—</b><span>3D-МОДЕЛЬ</span></div><div class="metric"><b>GLB</b><span>ФОРМАТ</span></div></div>
 </div></section>
 <section class="bottom"><div class="panel mini"><h3>Как снимать для точной реконструкции</h3><ul><li>Обойди предмет по кругу, перекрывая соседние кадры на 60–80%.</li><li>Сделай несколько уровней: снизу, на уровне предмета и сверху.</li><li>Избегай бликов, смаза и меняющегося освещения.</li></ul></div><div class="panel mini"><h3>Статус движка реконструкции</h3><p>Это первый рабочий каркас студии: загрузка и просмотр файлов выполняются в браузере. Следующий этап — подключить настоящий движок фотограмметрии и AI-реконструкции.</p><div class="notice">Важно: добавление фото пока не создаёт 3D-модель автоматически. Мы не показываем фиктивный результат — сначала подготовим и проверим настоящий движок.</div></div></section>
@@ -48,6 +48,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;ma
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const $=id=>document.getElementById(id);let files=[],urls=[],currentModel=null;
 const canvas=$('stage'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(42,canvas.clientWidth/canvas.clientHeight,.01,1000);camera.position.set(3,2.2,4);
@@ -63,7 +64,36 @@ function addPhotos(list){const imgs=[...list].filter(f=>f.type.startsWith('image
 $('pick').onclick=()=>$('photos').click();$('photos').onchange=e=>{addPhotos(e.target.files);e.target.value=''};$('clear').onclick=()=>{files=[];renderPhotos();toast('Список очищен')};
 const drop=$('drop');['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('drag')}));['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('drag')}));drop.addEventListener('drop',e=>addPhotos(e.dataTransfer.files));
 $('check').onclick=()=>{if(files.length<8){toast('Добавь хотя бы 8 ракурсов для первичной проверки');return}toast(files.length>=20?'Набор собран. Проверь верхние и нижние ракурсы.':'Фото добавлены. Для лучшего покрытия желательно 20–60 снимков.')};
-$('modelPick').onclick=()=>$('modelFile').click();$('modelFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);new GLTFLoader().load(url,g=>{if(currentModel)scene.remove(currentModel);currentModel=g.scene;scene.add(currentModel);sample.visible=false;$('modelState').textContent='ЗАГРУЖЕНА';$('viewerTip').textContent=f.name;const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());currentModel.position.sub(center);const max=Math.max(size.x,size.y,size.z)||1;camera.position.set(max*1.8,max*1.2,max*1.8);controls.target.set(0,0,0);controls.update();URL.revokeObjectURL(url);toast('3D-модель загружена')},undefined,err=>{console.error(err);URL.revokeObjectURL(url);toast('Не удалось открыть модель. Проверь GLB/GLTF и связанные файлы.')});e.target.value=''};
+function showModel(gltf,name){
+ if(currentModel)scene.remove(currentModel);
+ currentModel=gltf.scene;scene.add(currentModel);sample.visible=false;
+ $('modelState').textContent='ЗАГРУЖЕНА';$('viewerTip').textContent=name;
+ const box=new THREE.Box3().setFromObject(currentModel),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ currentModel.position.sub(center);const max=Math.max(size.x,size.y,size.z)||1;
+ camera.position.set(max*1.8,max*1.2,max*1.8);controls.target.set(0,0,0);controls.update();
+}
+function parseGlb(buffer,name){
+ new GLTFLoader().parse(buffer,'',g=>{showModel(g,name);toast('3D-модель открыта в просмотрщике')},err=>{console.error(err);toast('Не удалось прочитать GLB')});
+}
+$('modelPick').onclick=()=>$('modelFile').click();
+$('modelFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  if(f.name.toLowerCase().endsWith('.zip')){
+   const zip=await JSZip.loadAsync(f);
+   const glbName=Object.keys(zip.files).find(n=>!zip.files[n].dir&&n.toLowerCase().endsWith('.glb'));
+   if(glbName){const buffer=await zip.files[glbName].async('arraybuffer');parseGlb(buffer,glbName)}
+   else{toast('В архиве нет GLB. Распакуй OBJ и открой его в 3D-редакторе.');$('viewerTip').textContent='Архив загружен: GLB не найден'}
+  }else if(f.name.toLowerCase().endsWith('.glb')){
+   parseGlb(await f.arrayBuffer(),f.name);
+  }else{
+   const url=URL.createObjectURL(f);
+   new GLTFLoader().load(url,g=>{showModel(g,f.name);URL.revokeObjectURL(url)},undefined,err=>{console.error(err);URL.revokeObjectURL(url);toast('Не удалось открыть модель. Для GLTF нужны связанные файлы.')});
+  }
+ }catch(err){console.error(err);toast('Ошибка чтения файла: '+err.message)}
+ e.target.value='';
+};
+
 $('resetView').onclick=()=>{camera.position.set(3,2.2,4);controls.target.set(0,.7,0);controls.update();toast('Камера сброшена')};
 let activeJob=null;
 const engineHeaders=()=>{const k=$('engineKey').value.trim();return k?{'X-API-Key':k}:{}};
