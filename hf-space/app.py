@@ -10,6 +10,7 @@ import gradio as gr
 import requests
 
 WORK = Path("/tmp/phototo3d-space")
+WORK.mkdir(parents=True, exist_ok=True)
 ENGINE_ROOT = WORK / "meshroom"
 MESHROOM_TAG = os.getenv("MESHROOM_RELEASE_TAG", "v2026.1.0")
 MAX_FILES = 24
