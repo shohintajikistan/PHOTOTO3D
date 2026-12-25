@@ -1,13 +1,13 @@
 package com.shohin.phototo3d
 
+import android.app.Activity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewAssetLoader
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var webView: WebView
 
     @Suppress("SetJavaScriptEnabled")
