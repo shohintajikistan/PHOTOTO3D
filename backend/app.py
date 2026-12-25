@@ -65,6 +65,21 @@ def run_job(job_id: str, folder: Path):
         files = [p for p in output.rglob("*") if p.is_file()]
         if not files:
             raise RuntimeError("Meshroom finished but did not publish any output files.")
+
+        # Convert Meshroom's textured OBJ output to a portable GLB when possible.
+        # Keep the original OBJ/MTL/textures in the archive as a fallback.
+        obj_files = sorted(output.rglob("*.obj"), key=lambda p: ("textured" not in p.name.lower(), len(p.parts)))
+        if obj_files:
+            try:
+                import trimesh
+                reconstructed = trimesh.load(str(obj_files[0]), force="scene", process=False)
+                if reconstructed is not None and len(reconstructed.geometry) > 0:
+                    glb_bytes = reconstructed.export(file_type="glb")
+                    (output / "phototo3d-model.glb").write_bytes(glb_bytes)
+                    files = [p for p in output.rglob("*") if p.is_file()]
+            except Exception as conversion_error:
+                (folder / "conversion.log").write_text(str(conversion_error), encoding="utf-8")
+
         archive = folder / "result.zip"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
             for path in files:
