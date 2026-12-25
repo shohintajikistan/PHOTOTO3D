@@ -211,4 +211,5 @@ with gr.Blocks(title="PHOTOTO3D — 3D Scanner") as demo:
     )
     run.click(reconstruct, inputs=[photos], outputs=[preview, result_file, status])
 
-demo.queue(default_concurrency_limit=1).launch(allowed_paths=[str(WORK)])
+if __name__ == "__main__":
+    demo.queue(default_concurrency_limit=1).launch(allowed_paths=[str(WORK)])
