@@ -1,7 +1,6 @@
 import os
 import shutil
 import subprocess
-import tempfile
 import threading
 import time
 import uuid
@@ -42,7 +41,6 @@ def check_key(value: str | None):
 
 
 def run_job(job_id: str, folder: Path):
-    work = folder / "work"
     output = folder / "output"
     cache = folder / "cache"
     output.mkdir()
