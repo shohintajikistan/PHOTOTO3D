@@ -25,9 +25,11 @@ jobs:
           python-version: "3.12"
       - name: Install API dependencies
         run: python -m pip install -r backend/requirements.txt
-      - name: Compile backend
+      - name: Install Space dependencies
+        run: python -m pip install -r hf-space/requirements.txt
+      - name: Compile backend and Space
         run: python -m compileall -q backend hf-space
-      - name: Import API and verify health route
-        env:
-          PYTHONPATH: backend
-        run: python -c "from app import app, health; assert app.title == 'PHOTOTO3D Reconstruction API'; assert health()['engine'] == 'Meshroom / AliceVision'; print('Backend API import OK')"
+      - name: Import API and Space app
+        run: |
+          PYTHONPATH=backend python -c "from app import app, health; assert app.title == 'PHOTOTO3D Reconstruction API'; assert health()['engine'] == 'Meshroom / AliceVision'; print('Backend API import OK')"
+          PYTHONPATH=hf-space python -c "import app; assert app.demo is not None; print('Gradio Space app import OK')"
