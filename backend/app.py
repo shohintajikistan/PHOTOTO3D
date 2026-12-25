@@ -26,7 +26,7 @@ JOB_TIMEOUT = int(os.getenv("JOB_TIMEOUT_SECONDS", "7200"))
 app = FastAPI(title="PHOTOTO3D Reconstruction API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000,https://shohintajikistan.github.io").split(","),
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:8000,https://shohintajikistan.github.io,https://appassets.androidplatform.net").split(","),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-API-Key"],
