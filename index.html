@@ -66,7 +66,7 @@ $('modelPick').onclick=()=>$('modelFile').click();$('modelFile').onchange=e=>{co
 $('resetView').onclick=()=>{camera.position.set(3,2.2,4);controls.target.set(0,.7,0);controls.update();toast('Камера сброшена')};
 let activeJob=null;
 const engineHeaders=()=>{const k=$('engineKey').value.trim();return k?{'X-API-Key':k}:{}};
-async function engineRequest(path,options={}){const base=$('engineUrl').value.trim().replace(/\\/$/,'');if(!base)throw new Error('Сначала укажи адрес сервера Meshroom.');return fetch(base+path,{...options,headers:{...engineHeaders(),...(options.headers||{})}})}
+async function engineRequest(path,options={}){const base=$('engineUrl').value.trim().replace(/\/$/,'');if(!base)throw new Error('Сначала укажи адрес сервера Meshroom.');return fetch(base+path,{...options,headers:{...engineHeaders(),...(options.headers||{})}})}
 $('reconstruct').onclick=async()=>{
  if(files.length<8){toast('Нужно минимум 8 фотографий');return}
  const btn=$('reconstruct'),status=$('jobStatus');btn.disabled=true;btn.textContent='Отправка фотографий…';status.textContent='Загружаем снимки на сервер. Не закрывай страницу.';
